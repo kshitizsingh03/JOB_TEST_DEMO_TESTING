@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily campus billing at 02:00 UTC
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 UTC
+Unit=jobready-task@billing.service
+Persistent=true
+
+[Install]
+WantedBy=timers.target

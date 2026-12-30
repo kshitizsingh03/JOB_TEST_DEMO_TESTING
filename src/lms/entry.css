@@ -1,0 +1,47 @@
+.stu.stu-login{display:grid;place-items:center;background:#f7f7f5;padding:24px;min-height:100dvh;
+  --lms-btn:#cc4919;--lms-deep:#79322b;--lms-light:#ffc57c}
+.stu .login-frame{display:grid;grid-template-columns: .91fr 1.09fr;width:min(960px,100%);min-height:552px;
+  padding:10px;background:white;border:1px solid var(--edge);border-radius:28px;box-shadow:0 32px 80px -50px #141b303b}
+.stu .login-art{position:relative;isolation:isolate;overflow:hidden;padding:36px;border-radius:19px;color:var(--lms-deep);
+  background:linear-gradient(168deg,#fff6e3,var(--lms-light) 65%)}
+.stu .login-art>span{display:flex;gap:10px;align-items:center;font-weight:600;letter-spacing:-.03em;font-size:15px}
+.stu .login-art>span svg{width:25px;height:25px}
+.stu .login-art strong{display:block;margin-top:28px;font-size:clamp(34px,4vw,49px);line-height:1.04;letter-spacing:-.065em;color:#202231}
+.stu .login-art svg.trail{position:absolute;bottom:0;left:0;width:100%;height:auto;z-index:-1;stroke-width:initial}
+.stu .birds{animation:lms-birds 8s ease-in-out infinite alternate}
+@keyframes lms-birds{to{transform:translate(17px,-7px)}}
+.stu-login .login-inner{align-self:center;display:flex;flex-direction:column;align-items:stretch;text-align:left;justify-content:center;
+  padding:clamp(25px,4vw,58px);width:100%;background:transparent;box-shadow:none;animation:stu-in .35s ease both}
+.stu-login .login-inner h1{display:block;text-align:left;font:700 clamp(25px,3vw,33px)/1.15 JRInter,system-ui,sans-serif;letter-spacing:-.053em}
+.stu-login .login-inner small{letter-spacing:.11em;text-transform:uppercase;font-weight:700}
+.stu-login .login-inner p{text-align:left;color:#586172;max-width:38ch;margin:12px 0 0}
+.stu-login .google-entry,.stu .product-grid button{display:flex;align-items:center;gap:14px;background:white;border:1px solid #dddee2;border-radius:13px;padding:17px 14px}
+.stu-login .google-entry{margin:30px 0 10px;justify-content:center;font-weight:600;box-shadow:0 2px 3px #13152a08}
+.stu .product-grid{margin:28px 0 21px;display:grid;gap:12px}
+.stu .product-grid button:hover,.stu-login .google-entry:hover{border-color:var(--accent);background:var(--tint);transform:translateY(-2px)}
+.stu .product-grid button>svg:first-child{width:42px;height:42px;padding:10px;border-radius:12px;background:var(--tint);color:var(--rust)}
+.stu .product-grid button+button>svg:first-child{background:#edf1fb;color:#315a98}
+.stu .product-grid button span{font-size:12px;color:#62697c}
+.stu .product-grid button b{display:block;font-size:16px;color:var(--ink);margin-bottom:3px}
+.stu .product-grid button svg:last-child{margin-left:auto}
+.stu .login-links{display:flex;align-items:center;flex-wrap:wrap;gap:15px;font-size:13px;color:#586172;margin-top:18px}
+.stu .choose-out,.stu .retry-sign-in{font-size:13px;align-self:flex-start;color:#596375}
+.stu .choose-out svg{width:15px}
+.stu .login-links a:hover,.stu .choose-out:hover,.stu .retry-sign-in:hover{color:var(--rust);text-decoration:underline}
+@media(max-width:720px){
+  .stu.stu-login{padding:12px}
+  .stu .login-frame{grid-template-columns:1fr;min-height:0;max-width:465px}
+  .stu .login-art{padding:22px;height:145px}
+  .stu .login-art strong{font-size:24px;margin-top:13px}
+  .stu .login-art svg.trail{width:50%;left:auto;right:-2%;height:100%}
+  .stu-login .login-inner{padding:27px 12px}
+  .stu .product-grid button{gap:9px;padding:14px 10px}
+}
+.stu-login .learn-password{display:grid;gap:12px;margin-top:20px}
+.stu-login .learn-password label{display:grid;gap:5px;color:#303946;font-size:13px;font-weight:600}
+.stu-login .learn-password input{width:100%;background:white;border:1px solid var(--edge);padding:11px 12px;border-radius:10px;font-weight:400}
+.stu-login .learn-password .go{justify-content:center;width:100%;margin:3px 0 0}
+.stu-login .password-mode{color:var(--rust);justify-content:center;font-size:13px;font-weight:600}
+.stu-login .learn-password span{font-size:12px;color:#586172}
+.stu-login .learn-password+.google-entry{margin-top:16px}
+.stu-login .learn-password p[role=alert]{margin:0;color:#a33420}

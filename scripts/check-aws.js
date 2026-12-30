@@ -1,0 +1,17 @@
+import {loadServerEnv} from '../server/env.js';
+import {validateRequiredEnv} from '../server/httpHandler.js';
+import {origins} from '../server/origins.js';
+import {databaseOptions} from '../server/db.js';
+import {access, constants} from 'node:fs/promises';
+import {openBucket} from '../server/services/lmsBucket.js';
+loadServerEnv();
+validateRequiredEnv();
+const hosts=origins();
+if (!hosts || hosts.web.endsWith('.example.com') || hosts.api.endsWith('.example.com')) throw Error('Set BASE_URL and API_BASE_URL to your domains.');
+if (process.env.API_HOST !== '127.0.0.1' || (process.env.PORT || process.env.API_PORT) !== '3001') throw Error('Bundled Nginx expects API_HOST=127.0.0.1 and port 3001.');
+if ((process.env.CRON_SECRET||'').length < 32) throw Error('Use a strong CRON_SECRET of at least 32 characters.');
+if (process.env.DATABASE_URL.includes('CHANGE_ME')) throw Error('Set DATABASE_URL to your AWS PostgreSQL database.');
+databaseOptions(process.env.DATABASE_URL);
+if (process.env.LMS_MEDIA_DIR) await access(process.env.LMS_MEDIA_DIR, constants.W_OK | constants.R_OK);
+if (process.env.LMS_BUCKET) await openBucket();
+console.log('Configuration validated. Database, providers and DNS still require live checks.');

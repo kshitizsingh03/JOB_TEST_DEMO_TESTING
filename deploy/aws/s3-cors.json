@@ -1,0 +1,7 @@
+[{
+  "AllowedOrigins":["https://app.example.com"],
+  "AllowedMethods":["PUT","GET","HEAD"],
+  "AllowedHeaders":["content-type","if-none-match","range","x-amz-*"],
+  "ExposeHeaders":["ETag","Content-Range","Accept-Ranges"],
+  "MaxAgeSeconds":600
+}]

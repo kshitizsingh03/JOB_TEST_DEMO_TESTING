@@ -1,0 +1,10 @@
+[Unit]
+Description=Retry queued private LMS media deletions
+
+[Timer]
+OnBootSec=15min
+OnUnitInactiveSec=15min
+Unit=jobready-task@lms-cleanup.service
+
+[Install]
+WantedBy=timers.target

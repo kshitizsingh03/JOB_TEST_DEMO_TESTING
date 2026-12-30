@@ -1,0 +1,23 @@
+[Unit]
+Description=Job Ready and LMS API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jobready
+WorkingDirectory=/opt/jobready
+Environment=NODE_ENV=production
+ExecStartPre=/opt/jr-node/bin/node scripts/check-aws.js
+ExecStart=/opt/jr-node/bin/node server/index.js
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/jobready
+
+[Install]
+WantedBy=multi-user.target

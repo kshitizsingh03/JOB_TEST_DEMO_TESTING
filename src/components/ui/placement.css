@@ -1,0 +1,58 @@
+.jr .desk{display:grid;gap:20px;min-width:0;color:var(--bjork-text);font-size:14px}
+.jr .desk .panel{margin:0;padding:clamp(17px,2.1vw,30px);min-width:0}
+.jr .desk-cards,.jr .desk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.jr .desk-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;margin:16px 0}
+.jr .desk-cards button{display:grid;align-content:start;gap:7px;text-align:left;background:var(--bjork-panel);border:1px solid var(--bjork-border);transition:transform .2s,border-color .2s}
+.jr .desk-cards button:hover{transform:translateY(-3px)}
+.jr .desk button[aria-pressed=true],.jr .desk-cards button:hover{border-color:var(--bjork-accent);box-shadow:0 0 0 2px var(--bjork-accent-muted)}
+.jr .desk-cards span,.jr .desk-bar,.jr .desk-item{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.jr .desk-cards span{color:var(--blk-accent-ink);justify-content:space-between;margin-bottom:18px}
+.jr .desk-cards button:first-child span{color:#5491d8}
+.jr .desk-cards button:nth-child(2) span{color:#20a281}
+.jr .desk-cards b,.jr .desk h2{font-size:17px;letter-spacing:-.4px;font-weight:650}
+.jr .desk small{display:block;color:var(--bjork-text-muted);line-height:1.6;font-size:13px}
+.jr .desk label{display:grid;min-width:0;gap:7px;font-size:13px;font-weight:550;margin:15px 0}
+.jr .desk-grid label{margin:0}
+.jr .desk-grid .btn,.jr .desk-grid label+label,.jr .desk-share,.jr .desk p,.jr .desk-grid label+.desk-bar{margin-top:12px}
+.jr .desk :is(select,input,textarea){display:block;width:100%;min-width:0;height:auto;border-radius:10px;padding:11px 13px;color:var(--bjork-text);background:var(--bjork-field);border:1px solid var(--bjork-border-strong);font:400 14px/1.5 JRInter,sans-serif;resize:vertical}
+.jr .desk :focus-visible{outline:2px solid var(--bjork-accent);outline-offset:2px}
+.jr .desk [role=alert]{color:var(--blk-error)}
+.jr .desk [role=status]{color:var(--blk-success)}
+.jr .desk .desk-item{padding:16px 0;border-bottom:1px solid var(--bjork-border)}
+.jr .desk-item span:first-child{flex:1;overflow-wrap:anywhere}
+.jr .desk .jr-update-likes{display:inline-flex;align-items:center;gap:6px;border-radius:10px;background:#fff2eb;color:#a83c2a;padding:7px 11px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.jr .desk .desk-share{padding:16px;background:var(--bjork-surface-hover);border-radius:14px;display:grid;gap:10px}
+.jr .desk .desk-preview{border-radius:16px;color:white;padding:28px;align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:15px;white-space:pre-line;overflow-wrap:anywhere}
+.jr .desk-preview strong{font-size:24px}
+.jr .desk .swatch,.jr .desk input[type=color]{width:30px;height:30px;border-radius:10px;padding:1px}
+.jr .desk button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:780px){.jr .desk-cards,.jr .desk-grid{grid-template-columns:1fr}.jr .desk-cards span{margin-bottom:3px}.jr .desk-item{font-size:12px}.jr .desk-item span:first-child{flex-basis:100%}}
+
+.jr .pay-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(290px,1fr);gap:20px}
+.jr .pay-desk h2{gap:10px;margin-bottom:6px}
+.jr .pay-desk .btn{height:auto;min-height:38px;padding:9px 13px;white-space:normal}
+.jr .pay-receipt{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;overflow-wrap:anywhere;scroll-margin:80px}
+.jr .pay-receipt strong{font-size:28px;letter-spacing:-1px}
+.jr .pay-receipt small{max-width:305px}
+.jr .pay-receipt .desk-bar{justify-content:center}
+.jr .receipt-symbol{display:grid;place-items:center;background:var(--bjork-accent-soft);color:var(--blk-accent-ink);width:78px;height:78px;border-radius:25px}
+.jr .pay-badge{font-weight:600;font-size:12px;display:inline-flex;align-items:center;gap:7px;border-radius:20px;padding:6px 11px;text-transform:capitalize;background:var(--bjork-surface-active);color:var(--bjork-text-medium)}
+.jr .pay-badge:before{content:"";width:6px;height:6px;background:currentColor;border-radius:50%}
+.jr .pay-badge[data-state=pending]{background:var(--bjork-accent-soft);color:var(--blk-accent-ink)}
+.jr .pay-badge[data-state=paid]{background:#22996618;color:var(--blk-success)}
+.jr .pay-filters{display:grid;grid-template-columns:2fr 1fr 1fr auto;align-items:center;gap:12px;margin:20px 0}
+@media(max-width:1060px){.jr .pay-layout{grid-template-columns:minmax(0,1fr)}.jr .pay-filters{grid-template-columns:1fr 1fr}}
+
+.jr .tools .jr-mail-credit{padding:6px 9px;border:1px solid var(--bjork-border);border-radius:10px;background:var(--bjork-panel);cursor:pointer}
+.jr .tools .jr-mail-credit:hover{border-color:var(--bjork-accent)}
+.jr .sender-grid button.panel{display:grid;gap:7px;padding:18px;text-align:left;overflow-wrap:anywhere}
+.jr .sender-grid span{display:flex;align-items:center;gap:8px;font-weight:600}
+.jr .sender-grid button[aria-pressed=true] span{color:var(--blk-accent-ink)}
+.jr .invite-grid{gap:30px}
+.jr .invite-grid form{min-width:0;display:grid;gap:10px}
+.jr .invite-grid fieldset{border:0;padding:0;margin:0;min-width:0}
+.jr .invite-grid .link{justify-self:start}
+.jr .invite-grid .btn{margin-top:4px}
+.jr .invite-grid .btn:disabled,.jr .sender-grid button:disabled{opacity:.64}
+@media(max-width:1120px){.jr .tools .jr-mail-credit span{display:none}}
+@media(max-width:480px){.jr .tools .jr-mail-credit{padding:5px 6px}}
