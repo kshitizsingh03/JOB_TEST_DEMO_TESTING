@@ -1,5 +1,5 @@
 import React,{Suspense,useCallback,useEffect,useState} from 'react';
-import Login,{DashboardChoice} from './Entry';
+import Login from './Entry';
 import LmsLoader from './LmsLoader';
 import {useAppearance} from './Appearance';
 export {Login};
@@ -32,21 +32,9 @@ export default function Student({api,leave,initial}){
 }
 
 function Entry({api,data,leave,initial,rev,refresh}){
-  const [entered,enter]=useState(false),[notice,warn]=useState('');
+  const [notice,warn]=useState('');
   const look=useAppearance(data.user.email);
   const signOut=()=>Promise.resolve().then(leave).catch(e=>warn(e.message));
-  // Both /learn and /login consult the live API. Never infer access from a URL hint or saved preference.
-  if(data.jobReady&&!api.readOnly&&!entered&&!(api.demo&&api.startPage)){
-    return <DashboardChoice jobTier={data.jobTier} email={data.user.email} openJob={api.openJob}
-      style={look.style} notice={notice} leave={signOut} openLMS={()=>{
-        if(!api.demo){
-          const url=new URL(window.location.href);
-          url.searchParams.delete('choose');
-          window.history.replaceState(window.history.state,'',url);
-        }
-        enter(true);
-      }}/>;
-  }
   return <Suspense fallback={<LmsLoader style={look.style}/>}>
     <Workspace {...{data,api,initial,rev,refresh,look,notice}} leave={signOut}/>
   </Suspense>;

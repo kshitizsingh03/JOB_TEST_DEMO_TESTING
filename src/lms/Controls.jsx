@@ -88,15 +88,17 @@ export function Invite({ctx,row,busy,lock,onSent}){
     try{
       const result=await ctx.client.invite(row.id,requestId);
       reset(crypto.randomUUID());onSent();await ctx.refresh();
-      ctx.notify(result.demo?'Preview only · No email sent':'Login details sent');
+      ctx.notify(result.demo?'Preview only · No email sent':result.pending?'Login email queued':'Login details sent');
     }catch(e){fail(e.message)}finally{lock(false)}
   }
   return <div>
     <div className="row lm-wrap">
-      <button className="btn" disabled={busy} onClick={send}><Mail/>{row.invited?'Resend login details':'Email login details'}</button>
+      <button className="btn" disabled={busy||(ctx.d.mail.ready===false&&row.invite_attempts!=null)} onClick={send}><Mail/>{ctx.d.mail.ready===false?(row.invite_attempts!=null?'Email queued':'Queue login email'):row.invited?'Resend login details':'Email login details'}</button>
       <button className="btn" disabled={busy} onClick={()=>ctx.open('payment',{id:row.id})}>Fees · {price(row.fee-row.paid)} due</button>
       {ctx.preview&&<button className="btn" onClick={()=>ctx.preview(row.id)}>Student view</button>}
     </div>
+    {row.invite_attempts!=null&&<p role="status">{row.invite_attempts>=3?'Delivery failed. Check the sender and try again.':'Login email queued for automatic delivery.'}</p>}
+    {ctx.d.mail.ready===false&&ctx.profile&&<p>Sender unavailable. <button className="link" onClick={ctx.profile}>Open sender settings</button></p>}
     {error&&<p className="lm-error" role="alert">{error}</p>}
   </div>;
 }
@@ -104,6 +106,14 @@ export function Invite({ctx,row,busy,lock,onSent}){
 export function Manage({ctx,lock,busy}){
   const {d,modal:{type,row},go,open,client,close,notify,profile}=ctx;
   const [error,fail]=useState(''),[name,confirm]=useState('');
+  async function remove(){
+    if(busy)return;
+    lock(true);fail('');
+    try{
+      await client.save({op:'deleteLearner',member:row.id,batch:row.batch,confirmEmail:row.email});
+      close();await ctx.refresh();notify('Learner removed from this batch');
+    }catch(e){fail(e.message)}finally{lock(false)}
+  }
   async function deleteProgram(){
     lock(true);
     try{
@@ -113,7 +123,16 @@ export function Manage({ctx,lock,busy}){
     }catch(e){fail(e.message)}finally{lock(false)}
   }
   return <div className="lm-stack">
-    {type==='mail'?<>
+    {type==='deleteLearner'?<>
+      <div className="lm-destination"><b>{row.name}</b><p>{row.email}</p><strong>{batchName(d,row.batch)}</strong></div>
+      <p>This permanently removes this enrolment, progress, notes, submissions, interview results and any certificate for this batch. This cannot be undone.</p>
+      <p>Other courses, Job Ready and payment records are kept. To stop access temporarily, use Pause access instead.</p>
+      <div className="row lm-wrap">
+        <button className="btn" disabled={busy} onClick={close}>Cancel</button>
+        <button className="btn lm-danger" disabled={busy} onClick={remove}><Trash2/>{busy?'Deleting…':'Delete permanently'}</button>
+      </div>
+    </>:type==='mail'?<>
+      {d.mail.pending>0&&<p role="status">{d.mail.pending} login emails waiting. {d.mail.ready?'Automatic delivery is active.':'Set up the sender below, then return to LMS.'}</p>}
       <h2>{d.mail.credits} workspace emails available</h2>
       <p>{ctx.preview?'Preview mode simulates invitations.':d.mail.sender==='gmail'?'Invitations use your connected Gmail account.':'Sending an invitation uses one platform email credit.'}</p>
       <p>Invite a new learner during enrolment. For existing learners, open their profile and choose Email login details.</p>

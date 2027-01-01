@@ -30,6 +30,8 @@ export async function provisionSchema(slug){
     if(db.exec)await db.exec(sql);else await db.query(sql);
     await db.query('INSERT INTO schema_migrations(filename) VALUES($1)',[file]);
   }
+  // New client workspaces start empty: drop the demo batches seeded by 007.
+  await db.query("DELETE FROM admin_batches WHERE id IN ('00000000-0000-4000-8000-000000000201','00000000-0000-4000-8000-000000000202')");
 }
 let poolInstance = null;
 

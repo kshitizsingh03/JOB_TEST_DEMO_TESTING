@@ -13,7 +13,7 @@
 
 **Dono HTTPS subdomains same registered domain ke hone chahiye.** Host-only session cookies API par hi rehti hain. App ko CSRF token authenticated response se milta hai. Default `amplifyapp.com` address aur kisi doosre domain ki API ka combination is setup mein login test karne ke liye mat use karo. Apna domain available na ho to local development ke steps section 9 mein hain.
 
-Code ka base uploaded job_Test-main hai. Existing 001–023 SQL files ab `database/migrations/` mein hain. Separate LMS v9.5 patch ke new UI actions aur migration 024 include nahi kiye. Agar live DB already 024 par hai, is release se switch mat karna. Pehle matching application version reconcile karo. Is ZIP mein live users, uploads aur private credentials included nahi hain.
+Is release mein migrations 001–026 hain. Live DB par pehle `schema_migrations` check karo; agar 024+ kisi doosre patch se laga hai to switch se pehle reconcile karo. Is ZIP mein live data aur credentials nahi hain.
 
 ## 1. AWS aur GitHub ready karo
 

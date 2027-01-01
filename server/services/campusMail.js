@@ -1,3 +1,4 @@
+import {assignedSender} from './senders.js';
 import {origins} from '../origins.js';
 import {campus,prefix} from '../db.js';
 import {createHash,randomBytes,createCipheriv,createDecipheriv} from 'node:crypto';
@@ -30,6 +31,11 @@ function configuration(){
     platformReady:!!(origin()&&process.env.RESEND_API_KEY&&process.env.MAIL_FROM),
     gmailReady:!!(origin()&&process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET&&key.length===32)
   };
+}
+// A SaaS-assigned sender overrides the admin's own Gmail/default choice.
+export async function mailProfile(user,product){
+  const profile=await getAdminProfile(user),from=await assignedSender(product);
+  return from?{...profile,from,sender:'platform',platformReady:!!(origin()&&process.env.RESEND_API_KEY)}:profile;
 }
 export async function getAdminProfile(user){
   const row=await queryOne(`SELECT p.display_name,p.company,p.address,p.contact_email,p.sender,p.gmail_email,m.remaining
@@ -114,7 +120,7 @@ async function deliver(profile,to,message,access,requestId,fetcher,subject='Your
   }else{
     url='https://api.resend.com/emails';
     headers={Authorization:'Bearer '+process.env.RESEND_API_KEY,'Idempotency-Key':requestId};
-    body={from:(requestId.startsWith('lms-')?'Learning portal <':'Job Ready <')+email(process.env.MAIL_FROM)+'>',to:[to],subject,text:message};
+    body={from:(requestId.startsWith('lms-')?'Learning portal <':'Job Ready <')+email(profile.from||process.env.MAIL_FROM)+'>',to:[to],subject,text:message};
   }
   try{
     const res=await fetcher(url,{method:'POST',headers:{...headers,'Content-Type':'application/json'},
@@ -127,8 +133,8 @@ async function deliver(profile,to,message,access,requestId,fetcher,subject='Your
   throw new ApiError(502,'Email could not be confirmed. No credits used. Check the sender and try again.');
 }
 
-export async function sendLmsInvite(actor,member,requestId,fetcher=fetch){
-  const profile=await getAdminProfile(actor);
+export async function sendLmsInvite(actor,member,requestId,fetcher=fetch,queued=false){
+  const profile=await mailProfile(actor,'lms');
   const platform=profile.sender==='platform';
   if(platform&&!profile.platformReady)throw new ApiError(503,'Configure mail or connect Gmail in Profile.');
   const access=platform?null:await senderToken(actor);
@@ -141,8 +147,10 @@ export async function sendLmsInvite(actor,member,requestId,fetcher=fetch){
     }
     const row=await queryOne(`SELECT m.email,m.name,p.name AS program,b.name AS batch
       FROM lms_member m JOIN lms_batch b ON b.id=m.batch JOIN lms_program p ON p.id=b.program
-      WHERE m.id=$1 AND NOT m.suspended AND p.deleted_at IS NULL`,[member]);
+      WHERE m.id=$1 AND NOT m.suspended AND p.deleted_at IS NULL FOR UPDATE OF m`,[member]);
     if(!row)throw new ApiError(404,'Enrolment unavailable.');
+    if(queued&&!await queryOne(`SELECT member FROM lms_invite_queue
+      WHERE member=$1 AND actor=$2 AND attempts<3 AND retry_at<=now() FOR UPDATE`,[member,actor.id]))return {idle:true};
     if(platform&&!balance?.remaining)throw new ApiError(409,'No mail credits left. Connect Gmail in Profile.');
     const to=email(row.email);
     const {issuePassword}=await import('./lmsPassword.js');
@@ -158,13 +166,14 @@ export async function sendLmsInvite(actor,member,requestId,fetcher=fetch){
       '', 'Do not forward this email. If you did not expect it, contact your institute.','Learning portal'].join('\n');
     const provider=await deliver(profile,to,message,access,'lms-'+campus()+'-'+requestId,fetcher,'Your course is ready');
     await query('INSERT INTO lms_mail(id,member,actor,provider_id) VALUES($1,$2,$3,$4)',[requestId,member,actor.id,provider]);
+    await query('DELETE FROM lms_invite_queue WHERE member=$1',[member]);
     if(platform)await query("UPDATE workspace_mail SET remaining=remaining-1 WHERE workspace_id='default'");
     return {sent:true};
   });
 }
 
 export async function sendInvitation(actor,body,fetcher=fetch){
-  const profile=await getAdminProfile(actor);
+  const profile=await mailProfile(actor,'job');
   const details={email:email(body.email),name:clean(body.name,100,'student name'),
     phone:clean(body.phone,22,'phone number'),college:clean(body.college,150,'college'),stream:clean(body.stream,110,'stream')};
   if(!/^\+?[\d ()-]+$/.test(details.phone)||!/^\d{7,15}$/.test(details.phone.replace(/\D/g,'')))throw new ApiError(400,'Enter a valid phone number.');

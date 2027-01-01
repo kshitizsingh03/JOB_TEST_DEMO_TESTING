@@ -1,3 +1,4 @@
+import {canSend,deleteLearner,dispatchInvite,pendingCount} from './lmsEnrolment.js';
 import {transfer} from './lmsTransfer.js';
 import {brochureMeta,programInfo,changeBrochure,downloadBrochure} from './lmsPrograms.js';
 import {getTranscript,setTranscript} from './lmsNotebook.js';
@@ -68,7 +69,7 @@ export async function overview(user,billing){
      UNION ALL SELECT (logged AT TIME ZONE 'Asia/Kolkata')::date,0,count(*) FROM lms_credit c JOIN lms_member m ON m.id=c.member
      WHERE m.batch IN (${activeBatches}) AND logged>now()-interval '91 days' GROUP BY 1) a GROUP BY d ORDER BY d`);
   const {drafts}=await queryOne(`SELECT count(*)::int AS drafts FROM lms_item WHERE batch IN (${activeBatches}) AND kind='video' AND NOT published`);
-  return {institute:(await workspace()).name,storage:await mediaPlan(),programs,batches,history,drafts,fees:{expected:Number(fees.expected),collected:Number(fees.collected)},creditPaise:billing.creditPaise,mail:{credits:mail.credits,sender:mail.sender},today:iso(),user:{name:user.name||'Admin',email:user.email},
+  return {institute:(await workspace()).name,storage:await mediaPlan(),programs,batches,history,drafts,fees:{expected:Number(fees.expected),collected:Number(fees.collected)},creditPaise:billing.creditPaise,mail:{credits:mail.credits,sender:mail.sender,ready:canSend(mail),pending:await pendingCount(user.id)},today:iso(),user:{name:user.name||'Admin',email:user.email},
     purchases:billing.activeProducts,productLinks:billing.productLinks};
 }
 
@@ -90,7 +91,7 @@ export async function list({kind,batch,program,q,status,offset}){
     else if(status)where.push('a.status='+param(status));
   }else if(status)where.push('a.published='+param(status==='published'));
   const fields=members?`a.id,a.name,a.batch,a.email,a.suspended,
-    a.enrolled::text,a.last_seen,a.done,a.required,a.status,a.certificate,a.issued,a.fee,coalesce((SELECT sum(amount) FROM lms_receipt WHERE member=a.id),0)::int AS paid,(SELECT max(sent) FROM lms_mail WHERE member=a.id) AS invited`:
+    (SELECT attempts FROM lms_invite_queue q WHERE q.member=a.id) AS invite_attempts,a.enrolled::text,a.last_seen,a.done,a.required,a.status,a.certificate,a.issued,a.fee,coalesce((SELECT sum(amount) FROM lms_receipt WHERE member=a.id),0)::int AS paid,(SELECT max(sent) FROM lms_mail WHERE member=a.id) AS invited`:
     'a.id,a.name,a.batch,a.kind,a.body,a.due::text,a.published,a.created,a.bytes,a.filename,a.seconds,a.week_id,(SELECT count(*)::int FROM lms_submission s WHERE s.item=a.id) AS submissions';
   const order=members?'a.enrolled DESC,a.created DESC':'a.created DESC';
   const sql=(members?counts:'')+' SELECT '+fields+',count(*) OVER()::int AS total FROM '+
@@ -101,7 +102,7 @@ export async function list({kind,batch,program,q,status,offset}){
 }
 export async function details(member){
   const row=found(await queryOne(`SELECT id,batch,email,name,suspended,enrolled::text,last_seen,certificate,issued,fee,
-    (SELECT max(sent) FROM lms_mail WHERE member=$1) AS invited FROM lms_member WHERE id=$1 AND batch IN (${activeBatches})`,[id(member)]));
+    (SELECT attempts FROM lms_invite_queue WHERE member=$1) AS invite_attempts,(SELECT max(sent) FROM lms_mail WHERE member=$1) AS invited FROM lms_member WHERE id=$1 AND batch IN (${activeBatches})`,[id(member)]));
   const receipts=await queryAll('SELECT id,amount,method,reference,created FROM lms_receipt WHERE member=$1 ORDER BY created DESC',[member]);
   const items=await queryAll(`SELECT i.id,i.kind,i.name,c.logged,s.answer,s.submitted FROM lms_item i
     LEFT JOIN lms_submission s ON s.item=i.id AND s.member=$2
@@ -157,13 +158,16 @@ export async function save(x,actor){
             AND NOT EXISTS (SELECT 1 FROM lms_member WHERE lower(email)=lower($1) AND NOT suspended AND batch IN (${activeBatches}))`,[row.email]);
           return {suspended:x.suspended};
         }
+        case 'deleteLearner':return deleteLearner(x);
         case 'member':{
           const email=str(x.email,190).toLowerCase();
           check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),'Check the email address.');
           check(date(x.enrolled)<=iso(),'Enrolment date cannot be in the future.');
           const b=await activeBatch(x.batch);
           await query('INSERT INTO lms_member(id,batch,name,email,enrolled,fee) VALUES($1,$2,$3,$4,$5,$6)',
-            [key,x.batch,str(x.name,70),email,x.enrolled,money(x.fee??b.fee)]);break;
+            [key,x.batch,str(x.name,70),email,x.enrolled,money(x.fee??b.fee)]);
+          if(x.autoInvite===true)await query('INSERT INTO lms_invite_queue(member,actor) VALUES($1,$2)',[key,actor]);
+          break;
         }
         case 'post':case 'assignment':
           await query('INSERT INTO lms_item(id,batch,kind,name,body,due,week_id,published) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
@@ -375,9 +379,21 @@ export async function handleLms({req,res,url,parsedUrl,user,done,readJsonBody,de
     await query('DELETE FROM lms_upload WHERE id=$1 AND actor=$2 AND inline_clip',[id(data.id),user.id]);
     return done({});
   }
+  if(route==='/deliver-pending'){
+    checkAuthRateLimit(req,'lms-retry:'+campus()+':'+user.id);
+    return done(await dispatchInvite(user,deps.lmsMail));
+  }
   if(route==='/invite'){
     checkAuthRateLimit(req,'lms-invite:'+campus()+':'+user.id);
-    return done(await sendLmsInvite(user,id(data.member),id(data.requestId),deps.lmsMail));
+    const member=id(data.member),requestId=id(data.requestId);
+    if(!canSend(await getAdminProfile(user))){
+      found(await queryOne(`INSERT INTO lms_invite_queue(member,actor)
+        SELECT id,$2 FROM lms_member WHERE id=$1 AND NOT suspended AND batch IN (${activeBatches})
+        ON CONFLICT(member) DO UPDATE SET actor=$2,attempts=0,retry_at=now()
+        RETURNING member`,[member,user.id]));
+      return done({pending:true});
+    }
+    return done(await sendLmsInvite(user,member,requestId,deps.lmsMail));
   }
   if(route==='/prepare')return done(await prepareUpload(data,user,deps.lmsBucket));
   if(route==='/finish')return done(await finishUpload(data,user,deps.lmsBucket));
@@ -386,7 +402,12 @@ export async function handleLms({req,res,url,parsedUrl,user,done,readJsonBody,de
     return done(await ask(data.question,user,deps.callLlm));
   }
   check(route==='/save'&&data&&typeof data==='object','Unknown LMS operation.');
+  const invite=data.op==='member'&&data.autoInvite===true;
+  if(invite)checkAuthRateLimit(req,'lms-invite:'+campus()+':'+user.id);
   const result=await save(data,user.id);
+  if(invite){
+    result.delivery=await dispatchInvite(user,deps.lmsMail,result.id).catch(()=>({pending:true}));
+  }
   if(data.op==='deleteProgram'){
     // A storage outage must not turn a committed deletion into a failed request.
     result.cleanupPending=await cleanMedia(deps.lmsBucket).catch(()=>true);

@@ -408,3 +408,5 @@
 .lm-transfer-list section>div{padding:10px 12px 10px 29px;border-top:1px solid #ebedf1}
 .lm-transfer label.row{cursor:pointer;flex-direction:row;align-items:center;overflow-wrap:anywhere}
 .lm-transfer label.row input[type=checkbox]{width:16px;height:16px;flex:none;accent-color:#d85c24}
+.jr .lm .lm-remove{align-self:flex-start}
+.jr .lm button.lm-danger:hover{background:#fff1ef;border-color:#f1b1aa}

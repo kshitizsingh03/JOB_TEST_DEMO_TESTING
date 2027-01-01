@@ -13,7 +13,7 @@ test('LMS admin integration on an isolated database',async t=>{
   const db=new PGlite();
   setPoolForTests(db);
   const dir=await mkdtemp(join(tmpdir(),'jr-lms-'));
-  Object.assign(process.env,{DATABASE_URL:'postgres://offline.test/test',ADMIN_EMAIL:OWNER,ADMIN_PASSWORD:newId(),
+  Object.assign(process.env,{LEGACY_PORTAL_HANDOFF:'true',DATABASE_URL:'postgres://offline.test/test',ADMIN_EMAIL:OWNER,ADMIN_PASSWORD:newId(),
     GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test',BASE_URL:'http://localhost',OWNER_ONLY:'false',CRON_SECRET:newId(),LMS_MEDIA_DIR:dir});
   const {handleApiRequest,resetBootstrapForTests}=await import('../server/httpHandler.js');
   const removed=[];
@@ -312,6 +312,9 @@ test('LMS admin integration on an isolated database',async t=>{
       assert.equal(body.subscription.entitlements.aiMockInterview,tier==='paid');
     };
     assert.equal(await callback(),'/c/west/learn?choose=1');
+    delete process.env.LEGACY_PORTAL_HANDOFF;
+    await request('student:/open-job',student,{},403);
+    process.env.LEGACY_PORTAL_HANDOFF='true';
     await checkPlan('free','free');
     const plan=(plan,status,days)=>inCampus('west',()=>query(
       "UPDATE users SET subscription_plan=$1, subscription_status=$2,subscription_expires_at=now()+$3*interval '1 day' WHERE email='user@test.invalid'",[plan,status,days]));
@@ -783,6 +786,65 @@ test('LMS admin integration on an isolated database',async t=>{
     assert.equal(await inCampus('west',async()=>(await queryOne('SELECT role FROM users WHERE email=$1',[annaEmail])).role),'student');
     await save({op:'deleteProgram',name:ai.name,id:pid});
     await save({op:'deleteProgram',name:'Cloud Essentials',id:cloud});
+  });
+  await t.test('Automatic enrolment mail, queue, retry, scoped deletion and re-enrolment',async()=>{
+    const email='autoinvite@example.org';
+    const before=sent.length;
+    const initial=(await request('',a)).mail.credits;
+    const form={...memberInput,batch,email,autoInvite:true};
+    delete process.env.RESEND_API_KEY;
+    const first=await save(form);
+    assert.equal(first.delivery.needsSender,true);
+    assert.equal((await request('',a)).mail.pending,1);
+    assert.equal(sent.length,before);
+    process.env.RESEND_API_KEY='test';
+    const deliver=()=>request('/deliver-pending',a,{});
+    assert.equal((await deliver()).sent,true);
+    assert.equal((await deliver()).idle,true);
+    assert.equal(sent.length,before+1);
+    assert.match(sent.at(-1).text,/Temporary password:/);
+    assert.equal((await request('',a)).mail.credits,initial-1);
+    const second=await save({...form,batch:other});
+    assert.equal(second.delivery.sent,true);
+    assert.equal(sent.length,before+2);
+    const code=sent.at(-1).text.match(/Temporary password: (\S+)/)[1];
+    const auth=await fetch(base+'/api/student/lms/password',{method:'POST',
+      headers:{'content-type':'application/json','x-campus':'west',origin:base},
+      body:JSON.stringify({setup:true,email,code,password:'test-only phrase 1234'})});
+    assert.equal(auth.status,200);
+    const authHeaders={'x-campus':'west',cookie:auth.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ')};
+    assert.equal((await request('student:',authHeaders)).courses.length,2);
+    const del={op:'deleteLearner',batch,member:first.id,confirmEmail:email};
+    await save({...del,confirmEmail:'incorrect'},409);
+    await save({...del,batch:other},404);
+    await save(del,404,b);
+    await save(del,403,{...a,'x-csrf-token':''});
+    await save(del,401,authHeaders);
+    await save(del);
+    await request('/member?id='+first.id,a,null,404);
+    assert.deepEqual((await request('student:',authHeaders)).courses.map(c=>c.id),[second.id]);
+    await save({...del,member:second.id,batch:other});
+    await request('student:',authHeaders,null,401);
+    assert.equal(await inCampus('west',()=>queryOne('SELECT 1 FROM lms_credential WHERE email=$1',[email])),null);
+    const again=await save({...form,autoInvite:false});
+    assert.notEqual(again.id,first.id);
+    await save({...del,member:again.id});
+    const endpoint=base+'/api/cron/lms-invites';
+    assert.equal((await fetch(endpoint)).status,403);
+    delete process.env.RESEND_API_KEY;
+    const existing=await save({...form,autoInvite:false});
+    assert.equal((await request('/invite',a,{member:existing.id,requestId:newId()})).pending,true);
+    process.env.RESEND_API_KEY='test';
+    const cron=async()=>await (await fetch(endpoint,{headers:{authorization:'Bearer '+process.env.CRON_SECRET}})).json();
+    assert.equal((await cron()).sent,1);
+    assert.equal((await cron()).sent,0);
+    await save({...del,member:existing.id});
+    const failed=await save({...form,email:'fail@test.invalid'});
+    assert.equal(failed.delivery.pending,true);
+    assert.equal((await request('/member?id='+failed.id,a)).row.invite_attempts,1);
+    await save({...del,member:failed.id,confirmEmail:'fail@test.invalid'});
+    assert.equal((await request('',a)).mail.pending,0);
+    assert.equal((await request('',a)).mail.credits,initial-3);
   });
   await t.test('Checklist, eligibility, duplicate issuance, activity and AI isolation',async()=>{
     await save({op:'issue',member},409);

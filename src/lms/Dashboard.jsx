@@ -74,6 +74,22 @@ function Workspace({client,d,setData,move,leave,contact,signOut,profile,wallet,p
     }catch(e){notify('Refresh failed. '+e.message)}
     finally{if(version.current===key)setBusy(false)}
   }
+  useEffect(()=>{
+    if(!client.deliverPending||!d.mail.pending||!d.mail.ready)return;
+    let active=true,wake;
+    async function next(){
+      let delay=60000;
+      try{
+        const result=await client.deliverPending();
+        if(!active)return;
+        if(result.sent||result.failed||result.idle||result.needsSender)await refresh();
+        if(result.sent)delay=16000;
+      }catch{/* Offline. Leave the durable job for the next attempt. */}
+      if(active)wake=setTimeout(next,delay);
+    }
+    wake=setTimeout(next,1500);
+    return ()=>{active=false;clearTimeout(wake)};
+  },[client,d.mail.ready,!!d.mail.pending]);
   function go(view,program='',batch='',filter=''){
     const q=new URLSearchParams();
     for(const [k,v] of Object.entries({view,program,batch,filter}))if(v)q.set(k,v);

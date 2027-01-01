@@ -131,7 +131,7 @@ test('Owner HTTP gate and Google workspace journeys',async t=>{
   const main=(await send('admin/dashboard',h)).data.commerce;
   assert.deepEqual(main.retail,prices);
   assert.equal(main.rates.pro_400,400);
-  await send('owner/action',oh,{action:'create',slug:'north',name:'College',email:'admin@test.invalid'});
+  await send('owner/action',oh,{action:'create',slug:'north',name:'College',email:'admin@test.invalid',services:['Job Ready'],paid:'500',reference:'NORTH-1',method:'UPI',paidOn:'2025-01-01'});
   const campusHeaders={'x-campus':'north'};
   await send('admin/dashboard',{...campusHeaders,...h},null,401);
   const login=await send('auth/google',campusHeaders,google('admin@test.invalid'));

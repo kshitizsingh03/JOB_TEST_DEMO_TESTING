@@ -1,5 +1,5 @@
 import {resolveEffectivePlanId, PLAN_CATALOG} from '../lib/plans.js';
-import { newId, query, queryAll, queryOne, recordAuditLog } from '../db.js';
+import { inTransaction, newId, query, queryAll, queryOne, recordAuditLog } from '../db.js';
 import { ApiError, callLlm } from '../lib/llm.js';
 import { revokeAllUserSessions } from '../lib/auth.js';
 
@@ -585,7 +585,14 @@ export async function addAdminByEmail(actor, email) {
 }
 
 export async function removeAdminById(actor, targetUserId) {
-  const target = await queryOne('SELECT * FROM users WHERE id = $1', [targetUserId]);
+  if (actor.role !== 'super_admin' || actor.id === targetUserId) {
+    throw new ApiError(403, 'Only a super admin can remove another administrator.');
+  }
+  return inTransaction(() => revokeAdmin(actor, targetUserId));
+}
+
+async function revokeAdmin(actor, targetUserId) {
+  const target = await queryOne('SELECT * FROM users WHERE id = $1 FOR UPDATE', [targetUserId]);
   if (!target) throw new ApiError(404, 'Admin user not found.');
 
   if (target.role === 'super_admin') {

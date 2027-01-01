@@ -34,7 +34,7 @@ export function Entrance(){
   </main>;
 }
 
-const menu=[['Overview',LayoutGrid],['Clients',Building2],['Recharges',Wallet],['Activity',ReceiptText],['Pricing',SlidersHorizontal]];
+const menu=[['Overview',LayoutGrid],['Clients',Building2],['Recharges',Wallet],['Activity',ReceiptText],['Pricing',SlidersHorizontal],['Emails',ReceiptText]];
 const status=c=>c.paused?'Paused':c.balance<0?'Payment due':'Active';
 const Status=({c})=><span className={'co-status '+(c.paused||c.balance<0?'warning':'')}>{status(c)}</span>;
 export function Owner(){
@@ -82,17 +82,28 @@ export function OwnerContent({data:d,tab,slug,go,save}){
   const c=d.clients.find(c=>c.slug===slug);
   const add=<button className="co-btn" onClick={()=>go('Clients','new-client')}><Plus/>Add client</button>;
   const pick=c=>go('Clients',c.slug);
+  if(tab==='Emails')return <Emails d={d} save={save}/>;
   if(tab==='Clients'&&slug==='new-client')return <>
     <button className="co-back" onClick={()=>go('Clients')}><ArrowLeft/>Clients</button><h1>Add a client</h1>
     <form className="co-card co-stack" onSubmit={e=>{
-      e.preventDefault();const body=values(e);
+      e.preventDefault();const body={...values(e),services:new FormData(e.currentTarget).getAll('services')};
       run(async()=>{const result=await save({...body,action:'create'});go('Clients',result.slug)});
     }}>
       <h2>Workspace details</h2><p>A private workspace starts with a zero balance and your standard plan costs.</p>
       <label>Company or college name<input required name="name" maxLength={100}/></label>
       <label>Workspace address<input required name="slug" pattern="[a-z][a-z0-9_]{2,30}" placeholder="college_name" maxLength={31}/>
       <small>3–31 characters. Start with a lowercase letter, then use lowercase letters, numbers or underscores. This address stays fixed.</small></label>
-      <label>Client’s Google admin email<input type="email" name="email" required/><small>This account can set student prices and manage the institution.</small></label>
+      <label>Client’s Google admin email<input type="email" name="email" required/><small>An invitation with a temporary password goes to this address.</small></label>
+      <fieldset><legend>Services purchased</legend>
+        {['Job Ready','LMS','CRM','CMS','Custom software'].map(p=><label key={p} style={{display:'flex',alignItems:'center',gap:10}}>
+          <input style={{width:17,height:17}} type="checkbox" name="services" value={p}/>{p}</label>)}
+      </fieldset>
+      <p>Only selected products will be active. This receipt does not recharge the wallet.</p>
+      <label>Amount received (₹)<input type="number" name="paid" step="0.01" min="0.01" max="99999999.99" required/></label>
+      <label>Payment method<select name="method">{['UPI','Bank transfer','Card','Cash','Other'].map(v=><option key={v}>{v}</option>)}</select></label>
+      <label>Payment date<input type="date" name="paidOn" required/></label>
+      <label>Transaction or receipt reference<input name="reference" minLength={3} maxLength={80} required/></label>
+      <label>Notes<input name="notes" maxLength={400} placeholder="Plan, term or invoice details"/></label>
       {msg}<div><button className="co-btn" disabled={busy}>{busy?'Creating workspace…':'Create workspace'}<ArrowRight/></button></div>
     </form>
   </>;
@@ -177,8 +188,17 @@ function Detail({c,go,save,d}){
     <div className="co-grid">{[['Wallet',cash(c.balance/100)],['Active students',c.active_count],['Next fee review',date(c.due)]].map(([label,value])=>
       <div className="co-card co-tile" key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
     <section className="co-card co-stack"><h2>Workspace access</h2>
-      {['/admin/login','/login'].map(p=><div key={p} className="co-line"><code>{url+p}</code>
-        <button className="co-pill" onClick={()=>run(async()=>{await navigator.clipboard.writeText(url+p);return 'Address copied.'})}><Copy size={14}/>Copy {p==='/login'?'student':'admin'} link</button></div>)}
+      {c.purchase&&<>
+        <strong>{c.purchase.services.join(' · ')} — {cash(c.purchase.paise/100)}</strong>
+        <p>{c.purchase.method} · {c.purchase.paidOn} · {c.purchase.reference}</p>
+        <p>{c.purchase.notes}</p>
+        <div className="co-line">Admin invitation · {c.invite_status}
+          <button className="co-pill" disabled={busy} onClick={()=>run(async()=>{
+            const r=await action('resendAdmin');return 'Invitation: '+r.status;
+          })}>Send new temporary password</button></div>
+      </>}
+      {['/admin/login','/login','/learn'].filter(p=>!c.purchase||p==='/admin/login'||c.purchase.services.includes(p==='/learn'?'LMS':'Job Ready')).map(p=><div key={p} className="co-line"><code>{url+p}</code>
+        <button className="co-pill" onClick={()=>run(async()=>{await navigator.clipboard.writeText(url+p);return 'Address copied.'})}><Copy size={14}/>Copy {p==='/login'?'Job Ready':p==='/learn'?'LMS':'admin'} link</button></div>)}
       <div className="co-line"><p>Existing students keep access. Payments remain available to admins.</p>
         <button disabled={busy} className="co-btn quiet" onClick={async()=>{
           if(await ask((c.paused?'Allow new admissions once all dues clear for ':'Pause new admissions for ')+c.name+'?',c.paused?'Resume admissions':'Pause admissions',!c.paused))
@@ -194,6 +214,29 @@ function Detail({c,go,save,d}){
     <section className="co-card co-stack"><div className="co-row"><LockKeyhole size={16}/><h2>Client selling prices</h2></div>
       <div className="co-grid">{plans.map(p=><div className="co-tile" key={p.id}><small>{p.name}</small><strong>{cash(c.retail[p.id])}</strong></div>)}</div><small>Read only · Managed by the client</small></section>
     <section className="co-card co-stack"><h2>Recent activity</h2><Ledger rows={d.journal.filter(r=>r.slug===c.slug)}/></section>
+  </>;
+}
+function Emails({d,save}){
+  const [run,busy,msg]=useTask();
+  const of=(slug,product)=>d.assigned.find(a=>a.slug===slug&&a.product===product)?.email||'';
+  return <><h1>Sender emails</h1>
+    <form className="co-card co-stack" onSubmit={e=>{
+      e.preventDefault();const form=e.target,body=values(e);
+      run(async()=>{await save({...body,action:'addSender'});form.reset();return 'Sender added.'});
+    }}>
+      <label>New sender email<input type="email" name="email" required/><small>Its domain must be verified in Resend. Gmail/Yahoo addresses will not deliver.</small></label>
+      <button className="co-btn" disabled={busy}>Add sender</button>
+      {d.senders.map(s=><div key={s} className="co-line">{s}<button type="button" className="co-pill" disabled={busy}
+        onClick={()=>run(async()=>{await save({action:'removeSender',email:s});return 'Sender removed.'})}>Remove</button></div>)}
+    </form>
+    {d.clients.map(c=><div key={c.slug} className="co-card co-stack"><strong>{c.name}</strong>
+      {[['job','Job Ready'],['lms','LMS']].map(([product,label])=><label key={product}>{label} mails from
+        <select disabled={busy} value={of(c.slug,product)} onChange={e=>{const email=e.target.value;
+          run(async()=>{await save({action:'assignSender',slug:c.slug,product,email});return 'Sender updated.'})}}>
+          <option value="">Server default</option>{d.senders.map(s=><option key={s}>{s}</option>)}
+        </select></label>)}
+    </div>)}
+    <p role="status">{msg}</p>
   </>;
 }
 function Support(){

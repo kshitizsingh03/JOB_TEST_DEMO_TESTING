@@ -14,7 +14,7 @@ export function money(x){
 }
 function prices(p){return Object.fromEntries(PAID_PLAN_LIST.map(({id})=>[id,money(p?.[id])]))}
 export async function client(lock=false){
-  const row=await queryOne(`SELECT c.*,coalesce(costs,r.prices) AS rates FROM jr_control.clients c
+  const row=await queryOne(`SELECT c.slug,c.name,c.contact,c.paused,c.costs,c.retail,c.logo,c.active_count,c.due,c.balance,c.created,coalesce(costs,r.prices) AS rates FROM jr_control.clients c
     CROSS JOIN jr_control.rates r WHERE slug=$1`+(lock?' FOR UPDATE OF c':''),[campus()]);
   check(row,'Workspace not found.',404);
   return row;
@@ -177,6 +177,7 @@ export async function settings(actor,b){
 }
 export async function ownerAction(actor,b){
   check(actor.owner&&actor.email===OWNER&&campus()==='main','Owner access required.',403);
+  if(['addSender','removeSender','assignSender'].includes(b.action))return (await import('./senders.js')).senderAction(b);
   if(b.action==='defaults')return inTransaction(async()=>{
     const p=prices(b.prices);
     await query('UPDATE jr_control.rates SET prices=$1 WHERE id=1',[p]);
@@ -195,6 +196,7 @@ export async function ownerAction(actor,b){
       check(c,'Workspace address already in use.',409);
       await provisionSchema(slug);
       await query(`INSERT INTO users(id,email,name,role,batch) VALUES($1,$2,'Super Admin','super_admin','')`,[newId(),email]);
+      if(b.services)await (await import('./clientInvite.js')).activateSale(slug,b);
       await post(await client(true),'Client created',0,actor.email,name);
       return {slug};
     }
@@ -237,13 +239,13 @@ export async function runBilling(){
   return {checked:entries.length};
 }
 export async function ownerView(){
-  const clients=await queryAll(`SELECT c.slug,name,contact,paused,active_count,balance,due,created,costs,retail,
+  const clients=await queryAll(`SELECT c.slug,name,contact,purchase,invite_status,paused,active_count,balance,due,created,costs,retail,
     coalesce(costs,r.prices) AS rates FROM jr_control.clients c CROSS JOIN jr_control.rates r ORDER BY created DESC`);
   const journal=await queryAll('SELECT * FROM jr_control.journal ORDER BY id DESC LIMIT 500');
   const requests=await queryAll("SELECT * FROM jr_control.requests WHERE status='Pending' ORDER BY created");
   const totals=await queryOne(`SELECT coalesce(sum(delta) FILTER(WHERE delta>0),0) AS credits,
     coalesce(-sum(delta) FILTER(WHERE delta<0),0) AS usage FROM jr_control.journal`);
-  return {clients,journal,requests,totals,defaults:(await queryOne('SELECT prices FROM jr_control.rates')).prices};
+  return {...await (await import('./senders.js')).senderView(),clients,journal,requests,totals,defaults:(await queryOne('SELECT prices FROM jr_control.rates')).prices};
 }
 export async function advice(actor,question){
   check(trim(question),'Type a question.');

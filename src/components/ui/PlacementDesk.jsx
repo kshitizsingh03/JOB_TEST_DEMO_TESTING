@@ -246,6 +246,11 @@ export function TeamAccess() {
           await request('promote',{id:a.id});await load();return 'Super admin access granted.';
         });
       }}><ShieldCheck/>Make super admin</button>}
+      {a.role==='admin'&&<button className="btn" disabled={busy} onClick={async()=>{
+        if(await ask('Remove '+a.email+' as admin? This disables the account and signs it out.','Remove admin',true)){
+          run(async()=>{await request('admins/'+encodeURIComponent(a.id),null,'DELETE');await load();return 'Admin removed.'});
+        }
+      }}><Trash2/>Remove admin</button>}
     </div>)}
   </section></div>;
 }

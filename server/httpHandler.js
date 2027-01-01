@@ -476,7 +476,8 @@ export async function handleApiRequest(req, res, deps = {}) {
 }
 
 async function googleSession(googleUser,portal){
-  const shared=portal==='hub';
+  const shared=portal==='hub'&&process.env.LEGACY_PORTAL_HANDOFF==='true';
+  if(portal==='hub'&&!shared)portal='student';
   if(shared)portal=await learningSeat(googleUser.email)?'learn':'student';
   if(portal==='learn'){
     const {checkEnrolment}=await import('./services/lmsService.js');
@@ -500,6 +501,14 @@ async function dispatch(req,res,deps,url,parsedUrl){
   req.sessionPortal=requestPortal(url,req);
   const isPost=req.method==='POST';
   const done=data=>{sendJson(res,200,{ok:true,...data});return true};
+  if(isPost&&url==='/api/admin/invite-login'){
+    checkAuthRateLimit(req,'client-invite-login:'+campus());
+    check(/^application\/json(?:;|$)/i.test(req.headers['content-type']||''),'Use JSON.',415);
+    const {redeemAdmin}=await import('./services/clientInvite.js');
+    const session=await redeemAdmin(await readJsonBody(req));
+    setAuthCookies(req,res,session);
+    return done({});
+  }
   if(isPost&&url==='/api/student/lms/password'){
     checkAuthRateLimit(req,'learn-password:'+campus());
     check(/^application\/json(?:;|$)/i.test(req.headers['content-type']||''),'Use JSON.',415);
@@ -514,6 +523,7 @@ async function dispatch(req,res,deps,url,parsedUrl){
     const {user,verifiedEmail}=session;
     check(verifiedEmail && verifiedEmail===user.email,'Sign in with your enrolled email.',401);
     if(url==='/api/student/lms/open-job'&&isPost){
+      check(process.env.LEGACY_PORTAL_HANDOFF==='true','Sign in through the Job Ready portal.',403);
       await switchStudent(req,res,session);
       return done({destination:prefix()+'/'});
     }
@@ -528,6 +538,12 @@ async function dispatch(req,res,deps,url,parsedUrl){
     const {user}=await requireRole(req,['admin','super_admin']);
     const {handleLms}=await import('./services/lmsService.js');
     return handleLms({req,res,url,parsedUrl,user,done,readJsonBody,deps,checkAuthRateLimit});
+  }
+  if(req.method==='GET'&&url==='/api/cron/lms-invites'){
+    check(process.env.CRON_SECRET&&req.headers.authorization==='Bearer '+process.env.CRON_SECRET,'Private task.',403);
+    res.setHeader('Cache-Control','no-store');
+    const {retryInvites}=await import('./services/lmsEnrolment.js');
+    return done(await retryInvites(deps.lmsMail));
   }
   if(req.method==='GET'&&url==='/api/cron/billing'){
     check(process.env.CRON_SECRET&&req.headers.authorization==='Bearer '+process.env.CRON_SECRET,'Private task.',403);
@@ -544,6 +560,15 @@ async function dispatch(req,res,deps,url,parsedUrl){
       return done(await advice(user,b.question));
     }
     check(url==='/api/owner/action','Unknown owner action.');
+    if(b.action==='create'||b.action==='resendAdmin'){
+      const {sale,inviteAdmin}=await import('./services/clientInvite.js');
+      checkAuthRateLimit(req,'client-invite:'+user.id);
+      if(b.action==='resendAdmin')return done(await inviteAdmin(user,b.slug));
+      sale(b);
+      const result=await ownerAction(user,b);
+      const delivery=await inviteAdmin(user,result.slug).catch(()=>({status:'Pending'}));
+      return done({...result,delivery});
+    }
     return done(await ownerAction(user,b));
   }
   if(url.startsWith('/api/admin/billing')){

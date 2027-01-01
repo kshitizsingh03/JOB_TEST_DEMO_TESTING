@@ -1,3 +1,4 @@
+import PortalSignIn from '../components/ui/PortalSignIn';
 import PasswordEntry from './PasswordEntry';
 import React,{useState} from 'react';
 import {BookOpen,BriefcaseBusiness,ArrowUpRight,GraduationCap,ArrowRight,LogOut} from 'lucide-react';
@@ -38,6 +39,10 @@ export default function Login({api,error,retry,enter,children}){
   const issue=new URLSearchParams(window.location.search).get('error');
   const message=issue||(error!=='login'&&error);
   if(!error&&!enter)return <LmsLoader/>;
+  if(api.password&&!enter)return <PortalSignIn portal="learn" issue={message} google={api.login}>
+    <PasswordEntry signIn={api.password}/>
+    {error!=='login'&&retry&&<button type="button" onClick={retry}>Retry</button>}
+  </PortalSignIn>;
   return <EntryFrame>
     <small>Student sign-in</small>
     <h1>Welcome back</h1>

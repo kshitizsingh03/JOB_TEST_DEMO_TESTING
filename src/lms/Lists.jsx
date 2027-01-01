@@ -195,8 +195,9 @@ function Members({ctx,rows,type}){
         <td><b>{programName(d,b?.program)}</b><small>{b?.name}</small></td>
         <td data-label={isProgress?'Last recorded':cert?'Issued':'Enrolled'}>{label(isProgress?r.last_seen:cert?r.issued:r.enrolled,true)}</td>
         {pay?<><td>{price(r.paid)} / {price(r.fee)}</td><td><span className={'lm-tag '+(r.paid<r.fee?'idle':'complete')}>{r.paid<r.fee?price(r.fee-r.paid):r.fee?'Paid':'Free'}</span></td></>:<><td><Meter n={percent(r)}/>{isProgress&&<small>{r.done} of {r.required} tasks</small>}</td>
-        <td><span className={'lm-tag '+status}>{options[status]}</span>{type==='Learners'&&r.invited&&<small>Invite sent</small>}</td></>}
-        <td><ChevronRight size={15}/></td>
+        <td><span className={'lm-tag '+status}>{options[status]}</span>{type==='Learners'&&<small>{r.invite_attempts!=null?(r.invite_attempts>=3?'Email failed':'Email queued'):r.invited?'Invite sent':''}</small>}</td></>}
+        <td>{type==='Learners'?<button type="button" className="icon lm-danger" title="Delete learner" aria-label={'Delete '+r.name+' from '+b?.name}
+          onClick={e=>{e.stopPropagation();open('deleteLearner',{row:r})}}><Trash2 size={16}/></button>:<ChevronRight size={15}/>}</td>
       </tr>
     })}</tbody>
   </table></div>;

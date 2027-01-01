@@ -1,6 +1,7 @@
 // A built-in reading exercise, separate from real week IDs, grades and completions.
 export const AI_SAMPLE_ID='sample:ai:spam-filter';
 export function hasAiSample(course){
+  if(globalThis.location?.pathname.startsWith('/c/'))return false; // no sample lesson for clients
   return /(?:^|[^a-z0-9])(?:ai|aiml|aia|artificial[\s-]+intelligence)(?=$|[^a-z0-9])/i.test(course?.name||'');
 }
 

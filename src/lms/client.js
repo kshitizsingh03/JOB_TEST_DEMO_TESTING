@@ -57,6 +57,7 @@ export const client={
   curriculum:(batch,signal)=>request('/curriculum',{batch},null,signal),
   transcript:(id,signal)=>request('/transcript',{id},null,signal),
   setTranscript:(id,text)=>request('/transcript',{},{id,text}),
+  deliverPending:()=>request('/deliver-pending',{},{ }),
   invite:(member,requestId)=>request('/invite',{},{member,requestId}),
   list:(params,signal)=>request('/list',params,null,signal),
   details:(id,signal)=>request('/member',{id},null,signal),
@@ -98,8 +99,7 @@ export const learning={
   password:data=>request('/password',{},data,undefined,learn),
   brochure:id=>brochure(learn,id),
   async openJob(){
-    const {destination}=await request('/open-job',{},{},undefined,learn);
-    window.location.assign(destination);
+    window.location.assign((campus==='main'?'':'/c/'+campus)+'/login');
   },
   login:apiUrl('/api/auth/google/start?')+new URLSearchParams({campus,portal:'learn'}),
   async load(signal){

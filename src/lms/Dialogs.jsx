@@ -12,7 +12,7 @@ import Material from './Material';
 import {Builder,drawerTitles} from './Builder';
 import {Invite,Manage,Payment,FeeInput,WeekField,thumbnail} from './Controls';
 
-const titles={answers:'Assignment submissions',mail:'Email invitations',payment:'Learner payments',deleteProgram:'Permanently delete program?',program:'New program',batch:'New batch',member:'Enrol learner',assignment:'New assignment',post:'New post',detail:'Learner progress',search:'Search LMS',certificate:'Certificate',service:'Membership'};
+const titles={deleteLearner:'Delete learner from this batch?',answers:'Assignment submissions',mail:'Email invitations',payment:'Learner payments',deleteProgram:'Permanently delete program?',program:'New program',batch:'New batch',member:'Enrol learner',assignment:'New assignment',post:'New post',detail:'Learner progress',search:'Search LMS',certificate:'Certificate',service:'Membership'};
 const submit={program:'Create program',batch:'Create batch',member:'Enrol learner',assignment:'Publish assignment',post:'Publish post',rename:'Save changes',service:'Contact us'};
 export function Overlay({ctx}){
   const {modal:m,close,d,go}=ctx,{type,row,kind}=m;
@@ -28,7 +28,7 @@ export function Overlay({ctx}){
     <section>
       <div className="lm-dialoghead between"><h2>{title}</h2><button className="icon" disabled={busy} onClick={close} aria-label="Close"><X/></button></div>
       <div className="lm-inner">
-        {type==='builder'?<Builder {...{ctx,busy,lock}}/>:['deleteProgram','mail'].includes(type)?<Manage ctx={ctx} busy={busy} lock={lock}/>:
+        {type==='builder'?<Builder {...{ctx,busy,lock}}/>:['deleteProgram','deleteLearner','mail'].includes(type)?<Manage ctx={ctx} busy={busy} lock={lock}/>:
           type==='answers'?<Answers ctx={ctx}/>:type==='payment'?<Payment ctx={ctx} busy={busy} lock={lock}/>:
           type==='read'?<Read ctx={ctx}/>:type==='search'?<Finder ctx={ctx}/>:type==='detail'?<Detail ctx={ctx} lock={lock} busy={busy}/>:type==='certificate'?<Certificate ctx={ctx}/>:
           !d.batches.length&&['assignment','member','post'].includes(type)?
@@ -66,16 +66,11 @@ function Edit({ctx,busy,lock}){
         x.info=programFields(fields);
         if(pdf)x.brochure=await asBrochure(pdf,row?.brochure?.revision,fields.publishPdf==='on');
       }
+      if(type==='member')x.autoInvite=fields.invite==='on';
       const r=await client.save(x);
       let mail='';
-      if(type==='member'&&fields.invite){
-        try{
-          const sent=await client.invite(r.id,crypto.randomUUID());
-          mail=sent.demo?' · Preview only, no email sent':' · Invite sent';
-        }catch(e){
-          await refresh();ctx.open('detail',{id:r.id,mailError:e.message});
-          notify('Learner enrolled · Email failed');return;
-        }
+      if(x.autoInvite){
+        mail=r.delivery?.demo?' · Preview only, no email sent':r.delivery?.sent?' · Login email sent':' · Login email queued';
       }
       await refresh();
       close();
@@ -128,8 +123,8 @@ function Edit({ctx,busy,lock}){
       {isBatch&&<><label>Start date<input name="start" type="date" required defaultValue={row?.start||d.today}/></label><label>Instructor (optional)<input name="tutor" defaultValue={row?.tutor} maxLength={60}/></label></>}
       {isBatch&&<><FeeInput label="Default fee per learner" value={row?.fee}/><small>Applies to new enrolments only.</small></>}
       {type==='member'&&<><label>Email address<input type="email" name="email" maxLength={190} required/></label><label>Enrolment date<input name="enrolled" type="date" max={d.today} defaultValue={d.today} required/></label><FeeInput key={batch} label="Agreed fee" value={d.batches.find(b=>b.id===batch)?.fee}/>
-        <label className="row"><input type="checkbox" name="invite" defaultChecked/>Email login ID and temporary password</label>
-        <small>{ctx.preview?'Simulated in this preview.':d.mail.sender==='gmail'?'Sent via Gmail.':'Uses one mail credit.'} One use within 24 hours. Google sign-in still works.</small></>}
+        <label className="row"><input type="checkbox" name="invite" defaultChecked/>Automatically email login details</label>
+        <small>{d.mail.ready===false?'Email will wait in the queue. Set up a sender in Profile and return to LMS.':d.mail.sender==='gmail'?'Sent via Gmail.':'Uses one mail credit.'} Includes the enrolled email and a one-time password valid for 24 hours.</small></>}
       {['assignment','post','service'].includes(type)&&<label>{type==='assignment'?'Instructions':'Message'}<textarea name="body" rows={4} required maxLength={type==='service'?500:3000}/></label>}
       {type==='assignment'&&<label>Due date<input type="date" name="due" required/></label>}
     </fieldset>
@@ -161,7 +156,7 @@ function Answers({ctx}){
 function Detail({ctx,lock,busy}){
   const {client,modal:{id},d,notify,refresh,open}=ctx;
   const [rev,update]=useState(0),[msg,fail]=useState('');
-  const {value,error}=useFetch(signal=>client.details(id,signal),[rev,id]);
+  const {value,error}=useFetch(signal=>client.details(id,signal),[rev,id,d.mail.pending]);
   if(!value)return <Empty>{error||'Loading progress…'}</Empty>;
   const {row,items}=value;
   async function change(fields){
@@ -187,6 +182,7 @@ function Detail({ctx,lock,busy}){
     <div className="between"><b>{row.suspended?'Course access paused':'Course access active'}</b>
       <button className="btn" disabled={busy} onClick={()=>change({op:'access',suspended:!row.suspended})}>{row.suspended?'Restore access':'Pause access'}</button>
     </div>
+    <button className="btn lm-danger lm-remove" disabled={busy} onClick={()=>open('deleteLearner',{row})}>Delete learner</button>
     {!row.suspended&&<Invite ctx={ctx} row={row} lock={lock} busy={busy} onSent={()=>update(n=>n+1)}/>}
     <div className="between"><b>{row.done} of {row.required} complete</b><Meter n={percent(row)}/></div>
     <p>Tick a lesson after verifying completion or an assignment after approving the work. Each change is saved immediately.</p>

@@ -1,0 +1,10 @@
+[Unit]
+Description=Learner invitation retry
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=10min
+Unit=jobready-task@retry-invites.service
+
+[Install]
+WantedBy=timers.target
