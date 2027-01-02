@@ -1,4 +1,4 @@
-import {assignedSender} from './senders.js';
+import {assignedSender,mailTemplate} from './senders.js';
 import {origins} from '../origins.js';
 import {campus,prefix} from '../db.js';
 import {createHash,randomBytes,createCipheriv,createDecipheriv} from 'node:crypto';
@@ -108,6 +108,8 @@ async function senderToken(user){
 }
 
 async function deliver(profile,to,message,access,requestId,fetcher,subject='Your invitation to Job Ready'){
+  const custom=await mailTemplate(requestId.startsWith('lms-')?'lms':'job');
+  if(custom){subject=custom.subject;message=custom.intro+'\n\n'+message}
   const gmail=profile.sender==='gmail';
   let url,headers,body;
   if(gmail){

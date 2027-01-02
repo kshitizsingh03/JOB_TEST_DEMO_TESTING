@@ -1,4 +1,4 @@
-import {assignedSender} from './senders.js';
+import {assignedSender,mailTemplate} from './senders.js';
 import bcrypt from 'bcryptjs';
 import {randomBytes} from 'node:crypto';
 import {campus,inCampus,inTransaction,query,queryOne,newId} from '../db.js';
@@ -50,10 +50,11 @@ export async function inviteAdmin(actor,slug,send=fetch){
         const origin=new URL(BASE_URL);
         if(origin.protocol!=='https:')throw Error();
         const url=origin.origin+'/c/'+slug+'/admin/login#invite';
+        const custom=await mailTemplate('admin',slug);
         const response=await send('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(10000),
           headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json'},
-          body:JSON.stringify({from:MAIL_FROM,to:[row.contact],subject:'Your SkillFlow admin workspace',
-            text:['Your services: '+row.purchase.services.join(', '),'Login: '+url,'ID: '+row.contact,
+          body:JSON.stringify({from:MAIL_FROM,to:[row.contact],subject:custom?.subject||'Your SkillFlow admin workspace',
+            text:[...(custom?[custom.intro,'']:[]),'Your services: '+row.purchase.services.join(', '),'Login: '+url,'ID: '+row.contact,
             'Temporary password: '+code,'Use once within 24 hours. Use Google with this address for future visits.',
             'Never share your password. If unexpected, contact your service provider.'].join('\n')})});
         if(response.ok)status='Sent';

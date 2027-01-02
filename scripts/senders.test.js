@@ -22,9 +22,13 @@ test('SaaS senders per client and product; new workspace is empty',async t=>{
     assert.equal((await mailProfile(user,'lms')).from,'lms@example.test');
     assert.equal((await mailProfile(user,'job')).from,undefined);
   });
+  await ownerAction(owner,{action:'saveTemplate',slug:'acme',kind:'admin',subject:'Welcome to Acme',intro:'Hello Acme team'});
+  let sent;
   let from;
-  await inviteAdmin(owner,'acme',async(_,r)=>{from=JSON.parse(r.body).from;return {ok:true}});
+  await inviteAdmin(owner,'acme',async(_,r)=>{sent=JSON.parse(r.body);from=sent.from;return {ok:true}});
   assert.equal(from,'lms@example.test');
+  assert.equal(sent.subject,'Welcome to Acme');
+  assert.match(sent.text,/^Hello Acme team[\s\S]*Temporary password/);
   await ownerAction(owner,{action:'removeSender',email:'lms@example.test'});
   assert.equal((await ownerView()).assigned.length,0);
 });

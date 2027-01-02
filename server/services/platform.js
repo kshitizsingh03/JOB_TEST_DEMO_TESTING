@@ -177,7 +177,7 @@ export async function settings(actor,b){
 }
 export async function ownerAction(actor,b){
   check(actor.owner&&actor.email===OWNER&&campus()==='main','Owner access required.',403);
-  if(['addSender','removeSender','assignSender'].includes(b.action))return (await import('./senders.js')).senderAction(b);
+  if(['addSender','removeSender','assignSender','saveTemplate'].includes(b.action))return (await import('./senders.js')).senderAction(b);
   if(b.action==='defaults')return inTransaction(async()=>{
     const p=prices(b.prices);
     await query('UPDATE jr_control.rates SET prices=$1 WHERE id=1',[p]);

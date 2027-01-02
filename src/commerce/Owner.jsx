@@ -218,6 +218,8 @@ function Detail({c,go,save,d}){
 }
 function Emails({d,save}){
   const [run,busy,msg]=useTask();
+  const [pick,setPick]=useState({slug:d.clients[0]?.slug||'',kind:'admin'});
+  const saved=d.templates.find(t=>t.slug===pick.slug&&t.kind===pick.kind);
   const of=(slug,product)=>d.assigned.find(a=>a.slug===slug&&a.product===product)?.email||'';
   return <><h1>Sender emails</h1>
     <form className="co-card co-stack" onSubmit={e=>{
@@ -236,6 +238,17 @@ function Emails({d,save}){
           <option value="">Server default</option>{d.senders.map(s=><option key={s}>{s}</option>)}
         </select></label>)}
     </div>)}
+    <h2>Mail format per client</h2>
+    <form className="co-card co-stack" key={pick.slug+pick.kind+(saved?.subject||'')} onSubmit={e=>{
+      e.preventDefault();const body=values(e);
+      run(async()=>{await save({...body,...pick,action:'saveTemplate'});return 'Mail format saved.'});
+    }}>
+      <label>Client<select value={pick.slug} onChange={e=>setPick({...pick,slug:e.target.value})}>{d.clients.map(c=><option key={c.slug} value={c.slug}>{c.name}</option>)}</select></label>
+      <label>Mail<select value={pick.kind} onChange={e=>setPick({...pick,kind:e.target.value})}><option value="admin">Admin handover</option><option value="lms">LMS student</option><option value="job">Job Ready student</option></select></label>
+      <label>Subject<input name="subject" maxLength="150" defaultValue={saved?.subject||''}/></label>
+      <label>Message<textarea name="intro" rows="6" maxLength="2000" defaultValue={saved?.intro||''}/><small>Login link and details are added below this automatically. Leave both empty for the default mail.</small></label>
+      <button className="co-btn" disabled={busy}>Save format</button>
+    </form>
     <p role="status">{msg}</p>
   </>;
 }
