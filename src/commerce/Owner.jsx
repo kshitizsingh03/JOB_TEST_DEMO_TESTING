@@ -238,6 +238,15 @@ function Emails({d,save}){
           <option value="">Server default</option>{d.senders.map(s=><option key={s}>{s}</option>)}
         </select></label>)}
     </div>)}
+    <h2>Client domains</h2>
+    {d.clients.filter(c=>c.slug!=='main').map(c=><form key={c.slug} className="co-card co-stack" onSubmit={e=>{
+      e.preventDefault();const body=values(e);
+      run(async()=>{await save({...body,slug:c.slug,action:'setDomain'});return 'Domain saved.'});
+    }}>
+      <label>{c.name} domain<input name="domain" placeholder="learn.client.com" defaultValue={d.domains.find(x=>x.slug===c.slug)?.domain||''}/>
+        <small>Client adds an A record to your server IP. Add https://DOMAIN/api/auth/google/callback in Google Console.</small></label>
+      <button className="co-btn" disabled={busy}>Save domain</button>
+    </form>)}
     <h2>Mail format per client</h2>
     <form className="co-card co-stack" key={pick.slug+pick.kind+(saved?.subject||'')} onSubmit={e=>{
       e.preventDefault();const body=values(e);

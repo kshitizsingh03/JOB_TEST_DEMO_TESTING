@@ -50,7 +50,7 @@ test('Split API Google callback, secure session, LMS bootstrap and CSRF logout',
   const db=new PGlite();
   setPoolForTests(db);
   t.after(()=>db.close());
-  assert.equal((await runMigrations()).applied.length,27);
+  assert.equal((await runMigrations()).applied.length,28);
   await ensureBootstrapReady();
   await query("INSERT INTO workspace_products(id,workspace_id,product_name,status) VALUES($1,'default','LMS','active')",[newId()]);
   const server=createServer((req,res)=>{

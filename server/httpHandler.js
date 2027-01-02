@@ -3,6 +3,7 @@ import {learningSeat,jobStudentAccess,switchStudent} from './services/studentAcc
 import {randomBytes} from 'node:crypto';
 import {requestPortal,oauthKey} from './lib/portal.js';
 import {parseCookies} from './lib/auth.js';
+import {clientByDomain} from './services/domains.js';
 import {campus,inCampus,prefix,inTransaction} from './db.js';
 import {client,assertAdmission,check,OWNER,settings,admit,runBilling,ownerAction,ownerView,advice} from './services/platform.js';
 import {billingView,checkout,verify,paymentEvent} from './services/checkout.js';
@@ -304,6 +305,7 @@ function getClientUserKey(req, bodyUserId) {
 }
 
 export function getPublicBaseUrl(req) {
+  if (req.clientDomain) return 'https://' + req.clientDomain;
   if (process.env.API_BASE_URL) return origins().api;
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost:5173').trim();
   const proto =
@@ -457,6 +459,13 @@ export async function handleApiRequest(req, res, deps = {}) {
 
   try {
     if(!['GET','HEAD','OPTIONS'].includes(req.method)&&url!=='/api/razorpay/webhook')assertSameOriginRequest(req);
+    // Caddy asks this before issuing an SSL certificate for a domain.
+    if(url==='/api/domain-check'){
+      const found=await clientByDomain(parsedUrl.searchParams.get('domain'));
+      res.statusCode=found?200:404;res.end();return true;
+    }
+    const site=await clientByDomain(req.headers.host);
+    if(site)req.clientDomain=site.domain;
     let slug=req.headers['x-campus']||'main';
     if(url==='/api/admin/students/export')slug=parsedUrl.searchParams.get('campus')||slug;
     if(/^\/api\/(admin|student)\/lms\/(media|cover)$/.test(url))slug=parsedUrl.searchParams.get('campus')||slug;
@@ -468,6 +477,11 @@ export async function handleApiRequest(req, res, deps = {}) {
     }
     if(url==='/api/admin/gmail/callback')slug=(parsedUrl.searchParams.get('state')||'').split('.')[0];
     if(url==='/api/razorpay/webhook'&&parsedUrl.searchParams.get('kind')==='wallet')slug='main';
+    // A client's domain can reach only that client's workspace.
+    if(site){
+      if(slug==='main')slug=site.slug;
+      if(slug!==site.slug)throw new ApiError(403,'This address belongs to another workspace.');
+    }
     return await inCampus(slug,async()=>{
       if(slug!=='main')await client();
       return dispatch(req,res,deps,url,parsedUrl);

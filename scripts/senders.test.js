@@ -32,3 +32,17 @@ test('SaaS senders per client and product; new workspace is empty',async t=>{
   await ownerAction(owner,{action:'removeSender',email:'lms@example.test'});
   assert.equal((await ownerView()).assigned.length,0);
 });
+
+test('client domain maps to one workspace only',async t=>{
+  const {setDomain,clientByDomain}=await import('../server/services/domains.js');
+  const db=new PGlite();setPoolForTests(db);t.after(()=>db.close());
+  await runMigrations();
+  process.env.BASE_URL='https://portal.example.test';
+  for(const [slug,reference] of [['one','R001'],['two','R002']])
+    await ownerAction({owner:true,email:OWNER},{action:'create',slug,name:slug,email:slug+'@example.test',paid:'100',paidOn:'2025-01-01',method:'UPI',reference,services:['LMS']});
+  await setDomain({slug:'one',domain:'Learn.One-Client.com'});
+  assert.equal((await clientByDomain('learn.one-client.com:443')).slug,'one');
+  await assert.rejects(setDomain({slug:'two',domain:'learn.one-client.com'}));
+  await assert.rejects(setDomain({slug:'two',domain:'portal.example.test'}));
+  assert.equal(await clientByDomain('other.example.com'),null);
+});

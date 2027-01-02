@@ -1,3 +1,4 @@
+import {clientByDomain,homePath} from './services/domains.js';
 import {handleCors} from './origins.js';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -28,6 +29,15 @@ const server = http.createServer(async (req, res) => {
 
   const handled = await handleApiRequest(req, res);
   if (handled) return;
+
+  if (['/', '/login', '/learn'].includes((req.url || '/').split('?')[0])) {
+    const site = await clientByDomain(req.headers.host).catch(() => null);
+    if (site) {
+      const page = req.url.startsWith('/learn') ? '/c/' + site.slug + '/learn' : homePath(site);
+      res.writeHead(302, { Location: page }).end();
+      return;
+    }
+  }
 
   if (fs.existsSync(DIST_DIR)) {
     const cleanUrl = (req.url || '/').split('?')[0];

@@ -47,7 +47,8 @@ export async function inviteAdmin(actor,slug,send=fetch){
       const MAIL_FROM=await assignedSender(row.purchase.services.includes('Job Ready')?'job':'lms',slug)||process.env.MAIL_FROM;
       if(!RESEND_API_KEY||!MAIL_FROM||!BASE_URL)status='Configure sender';
       else{
-        const origin=new URL(BASE_URL);
+        const domain=(await queryOne('SELECT domain FROM jr_control.clients WHERE slug=$1',[slug]))?.domain;
+        const origin=new URL(domain?'https://'+domain:BASE_URL);
         if(origin.protocol!=='https:')throw Error();
         const url=origin.origin+'/c/'+slug+'/admin/login#invite';
         const custom=await mailTemplate('admin',slug);

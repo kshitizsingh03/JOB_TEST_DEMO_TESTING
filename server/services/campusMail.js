@@ -108,6 +108,9 @@ async function senderToken(user){
 }
 
 async function deliver(profile,to,message,access,requestId,fetcher,subject='Your invitation to Job Ready'){
+  // Student links use the client's own domain when one is set.
+  const site=(await queryOne('SELECT domain FROM jr_control.clients WHERE slug=$1',[campus()]))?.domain;
+  if(site&&origin())message=message.replaceAll(origin(),'https://'+site);
   const custom=await mailTemplate(requestId.startsWith('lms-')?'lms':'job');
   if(custom){subject=custom.subject;message=custom.intro+'\n\n'+message}
   const gmail=profile.sender==='gmail';

@@ -177,6 +177,7 @@ export async function settings(actor,b){
 }
 export async function ownerAction(actor,b){
   check(actor.owner&&actor.email===OWNER&&campus()==='main','Owner access required.',403);
+  if(b.action==='setDomain')return (await import('./domains.js')).setDomain(b);
   if(['addSender','removeSender','assignSender','saveTemplate'].includes(b.action))return (await import('./senders.js')).senderAction(b);
   if(b.action==='defaults')return inTransaction(async()=>{
     const p=prices(b.prices);
@@ -245,7 +246,7 @@ export async function ownerView(){
   const requests=await queryAll("SELECT * FROM jr_control.requests WHERE status='Pending' ORDER BY created");
   const totals=await queryOne(`SELECT coalesce(sum(delta) FILTER(WHERE delta>0),0) AS credits,
     coalesce(-sum(delta) FILTER(WHERE delta<0),0) AS usage FROM jr_control.journal`);
-  return {...await (await import('./senders.js')).senderView(),clients,journal,requests,totals,defaults:(await queryOne('SELECT prices FROM jr_control.rates')).prices};
+  return {domains:await (await import('./domains.js')).domainList(),...await (await import('./senders.js')).senderView(),clients,journal,requests,totals,defaults:(await queryOne('SELECT prices FROM jr_control.rates')).prices};
 }
 export async function advice(actor,question){
   check(trim(question),'Type a question.');
